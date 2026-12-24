@@ -108,6 +108,8 @@ class Job(
     val edit: JSONObject? = null,
     /** Found in the browser: {referer, userAgent, cookieUrls, private} go with the download. */
     val headers: JSONObject? = null,
+    /** Where a shared short link led; the url stays as it was shared. */
+    val link: String? = null,
 ) {
     val template: Template get() = if (usedFallback && fallback != null) fallback else main
 
@@ -123,6 +125,7 @@ class Job(
     /** Whole playlist/channel: items are saved one by one and a retry only fetches the missing ones. */
     val isPlaylist: Boolean get() = main.args.contains("--yes-playlist")
     val dest: String get() = template.dest
+    val active: Boolean get() = status == "running" || status == "queued"
 
     /** What the UI gets. */
     fun toJson(): JSONObject = JSONObject()
@@ -146,6 +149,8 @@ class Job(
         .apply {
             preview?.let { put("preview", it) }
             edit?.let { put("edit", it) }
+            link?.let { put("link", it) }
+            if (isPlaylist) put("playlist", true)
         }
 
     /** Everything, for the database. */
@@ -192,6 +197,7 @@ class Job(
             preview = o.str("preview"),
             edit = o.optJSONObject("edit"),
             headers = o.optJSONObject("headers"),
+            link = o.str("link"),
         )
 
         /** A JobRequest from the UI (src/core/types.ts) or a 1-tap share. */
@@ -214,6 +220,7 @@ class Job(
                 titleFromFile = title == url || r.optBoolean("titleFromFile"),
                 edit = r.optJSONObject("edit"),
                 headers = r.optJSONObject("headers"),
+                link = r.str("link"),
             )
         }
     }

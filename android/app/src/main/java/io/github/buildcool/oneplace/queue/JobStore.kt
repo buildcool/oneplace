@@ -61,7 +61,19 @@ object JobStore {
     fun nextQueued(): Job? = jobs.values.filter { it.status == "queued" }.minByOrNull { it.createdAt }
 
     @Synchronized
-    fun active(): List<Job> = jobs.values.filter { it.status == "running" || it.status == "queued" }
+    fun active(): List<Job> = jobs.values.filter { it.active }
+
+    /**
+     * Earlier downloads of the same link in the same form, newest first. Its video, its sound and its thumbnail
+     * are different downloads (a post's photos count with its video), and so is the playlist it is in.
+     */
+    @Synchronized
+    fun same(url: String, mode: String): List<Job> {
+        val key = LinkKey.of(url)
+        fun form(m: String) = if (m == "audio" || m == "thumbnail") m else "media"
+        return jobs.values.filter { it.edit == null && !it.isPlaylist && form(it.mode) == form(mode) && LinkKey.of(it.link ?: it.url) == key }
+            .sortedByDescending { it.createdAt }
+    }
 
     private fun trim() {
         val finished = jobs.values.filter { it.status == "done" || it.status == "failed" || it.status == "canceled" }

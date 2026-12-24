@@ -5,6 +5,8 @@
 Download **videos, music, photos and thumbnails** from YouTube, YouTube Music, Instagram, Facebook, X, TikTok, Reddit, Pinterest, SoundCloud, JioSaavn and 1,000+ other sites, in every quality the site offers.
 
 - **Share → download in 2 taps** from any app, or use the 1-tap share targets **OnePlace · Video / · MP3 / · Thumbnail**.
+- **Floating download button** (optional): copy a link in any app, tap the button, done, without leaving that app.
+- **Asks before downloading the same thing twice**, with the date you downloaded it.
 - **Everything runs on your phone**: [yt-dlp](https://github.com/yt-dlp/yt-dlp), [gallery-dl](https://github.com/mikf/gallery-dl), FFmpeg and QuickJS inside the APK (via [youtubedl-android](https://github.com/yausername/youtubedl-android)). No servers, no ads, no tracking, no account.
 - **Self-updating**: the engines update themselves when sites change; the app updates itself from GitHub Releases.
 - **Built-in player and gallery**:

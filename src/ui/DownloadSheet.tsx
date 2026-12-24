@@ -33,6 +33,8 @@ interface Props {
   sessions: string[];
   onClose: () => void;
   onAdded: (job: Job | undefined, count?: number) => void;
+  /** Asks about links that were downloaded before; resolves to the ones to download. */
+  confirmNew: (reqs: JobRequest[]) => Promise<JobRequest[]>;
   onLogin: (site: string) => Promise<void>;
   onError: (text: string) => void;
   /** Open the link's page in the browser with its content finder (when the engines can't read it). */
@@ -50,7 +52,7 @@ export function DownloadSheet(props: Props) {
   return <SingleSheet {...props} url={urls[0]} />;
 }
 
-function SingleSheet({ url, settings, update, status, sessions, onClose, onAdded, onLogin, onError, onFindOnPage, onPlay }: Props & { url?: string }) {
+function SingleSheet({ url, settings, update, status, sessions, onClose, onAdded, confirmNew, onLogin, onError, onFindOnPage, onPlay }: Props & { url?: string }) {
   const t = useT();
   const [phase, setPhase] = useState<'resolving' | 'reading' | 'ready' | 'error'>('reading');
   const [step, setStep] = useState<Key>('sheet.reading');
@@ -222,7 +224,9 @@ function SingleSheet({ url, settings, update, status, sessions, onClose, onAdded
       });
     }
     try {
-      const job = await engine.enqueue(req);
+      const [go] = await confirmNew([req]);
+      if (!go) return;
+      const job = await engine.enqueue(go);
       if (settings.rememberChoice) {
         if (tab === 'video' && vOpt && !isPlaylist) update({ lastVideoKey: vOpt.label });
         if (tab === 'audio') update({ lastAudioKey: aKey });
@@ -250,7 +254,9 @@ function SingleSheet({ url, settings, update, status, sessions, onClose, onAdded
     setBusy(true);
     keepReading.current = true;
     try {
-      onAdded(await engine.enqueue(quickRequest(reading, settings, mode)));
+      const [go] = await confirmNew([quickRequest(reading, settings, mode)]);
+      if (go) onAdded(await engine.enqueue(go));
+      else keepReading.current = false;
     } catch (e) {
       keepReading.current = false;
       onError(String((e as Error)?.message ?? e));
@@ -664,18 +670,17 @@ function LinkLine({ link }: { link: Link }) {
 }
 
 /** Several links at once: download them all with the default video or audio settings. */
-function MultiSheet({ urls, settings, onClose, onAdded, onError }: Props & { urls: string[] }) {
+function MultiSheet({ urls, settings, onClose, onAdded, confirmNew, onError }: Props & { urls: string[] }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const links = useMemo(() => urls.map((u) => detect(u)), [urls]);
   async function all(mode: 'video' | 'audio') {
     setBusy(true);
     try {
-      for (const l of links) {
-        const spec = mode === 'video' ? videoSpec(settings) : audioSpec(settings);
-        await engine.enqueue(buildRequest({ link: l, engine: 'ytdlp', spec, title: l.url }));
-      }
-      onAdded(undefined, links.length);
+      const spec = mode === 'video' ? videoSpec(settings) : audioSpec(settings);
+      const go = await confirmNew(links.map((l) => buildRequest({ link: l, engine: 'ytdlp', spec, title: l.url })));
+      for (const r of go) await engine.enqueue(r);
+      if (go.length) onAdded(undefined, go.length);
     } catch (e) {
       onError(String((e as Error)?.message ?? e));
     } finally {

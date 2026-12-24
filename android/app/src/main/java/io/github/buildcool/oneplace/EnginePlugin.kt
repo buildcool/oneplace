@@ -35,6 +35,7 @@ import io.github.buildcool.oneplace.queue.JobStore
 import io.github.buildcool.oneplace.queue.Keepalive
 import io.github.buildcool.oneplace.queue.Queue
 import io.github.buildcool.oneplace.share.CopiedLinkTile
+import io.github.buildcool.oneplace.share.FloatingService
 import io.github.buildcool.oneplace.storage.Files
 import io.github.buildcool.oneplace.storage.Saver
 import io.github.buildcool.oneplace.storage.Thumbs
@@ -388,6 +389,41 @@ class EnginePlugin : Plugin() {
                 result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
             call.resolve(JSObject().put("value", added))
         }
+    }
+
+    private fun floatingState() = JSObject().put("on", FloatingService.wanted(app)).put("allowed", FloatingService.allowed(app))
+
+    @PluginMethod
+    fun floating(call: PluginCall) {
+        call.resolve(floatingState())
+    }
+
+    /** The floating button over other apps. Android's permission page opens when it is not allowed yet. */
+    @PluginMethod
+    fun setFloating(call: PluginCall) {
+        // Android 7–9: the button has no screen to ask for the storage permission from, so ask now.
+        if (call.getBoolean("on", false) == true && Build.VERSION.SDK_INT < 29 && getPermissionState("storage") != PermissionState.GRANTED) {
+            requestPermissionForAlias("storage", call, "floatingCallback")
+            return
+        }
+        doSetFloating(call)
+    }
+
+    @PermissionCallback
+    private fun floatingCallback(call: PluginCall) = doSetFloating(call)
+
+    private fun doSetFloating(call: PluginCall) {
+        val on = call.getBoolean("on", false) == true
+        FloatingService.set(app, on)
+        // It starts when the user comes back (MainActivity.onResume).
+        if (on && !FloatingService.allowed(app)) {
+            try {
+                activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${app.packageName}")))
+            } catch (e: Exception) {
+                runCatching { activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)) }
+            }
+        }
+        call.resolve(floatingState())
     }
 
     @PluginMethod

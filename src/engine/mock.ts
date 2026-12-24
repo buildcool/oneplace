@@ -36,6 +36,8 @@ const SAMPLE = {
   ],
 };
 
+let floating = { on: false, allowed: false };
+
 const KEY = 'op.mockJobs';
 let jobs: Job[] = (() => {
   try {
@@ -123,6 +125,7 @@ export const mockEngine: Engine = {
       files: [],
       createdAt: Date.now(),
       attempts: 0,
+      playlist: req.args.includes('--yes-playlist'),
     };
     emit(job);
     simulate(job);
@@ -175,6 +178,8 @@ export const mockEngine: Engine = {
   pendingShare: async () => undefined,
   clip: async () => ({ at: 0 }),
   addTile: async () => false,
+  floating: async () => ({ ...floating }),
+  setFloating: async (on) => ({ ...(floating = { on, allowed: true }) }),
   debug: async () => ({ queueRunning: false, mock: true }),
   onJob(cb) {
     jobListeners.add(cb);

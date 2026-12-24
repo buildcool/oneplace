@@ -3,6 +3,7 @@ import { Clipboard } from '@capacitor/clipboard';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { handledSinceCopied, linkKey, splitDuplicates, type Duplicate } from './core/duplicates.ts';
 import { explain } from './core/errors.ts';
 import { detect, findUrls } from './core/links.ts';
 import { loadPositions, mediaItems, resumeAt, savePosition, type MediaItem, type Positions } from './core/media.ts';
@@ -10,16 +11,17 @@ import { entriesToItems, queueUrl, skipLabel, streamItem, ytId } from './core/st
 import { EMPTY_CONFIG, loadRemoteConfig, type RemoteConfig } from './core/remoteConfig.ts';
 import { buildRequest, canAutoStart, editRequest, loadSettings, quickRequest, quickTemplates, saveSettings, videoSpec, type Settings } from './core/settings.ts';
 import { SITES } from './core/sites.ts';
-import type { EditSpec, Job, SiteId } from './core/types.ts';
+import type { EditSpec, Job, JobRequest, SiteId } from './core/types.ts';
 import { checkForUpdate, type Update } from './core/update.ts';
 import { engine, type EngineStatus } from './engine/index.ts';
 import { livePosition, player, playerNow, usePlayerCoarse, watchPlayer } from './engine/player.ts';
-import type { KaraokeStatus } from './engine/types.ts';
+import type { FloatingState, KaraokeStatus } from './engine/types.ts';
 import { LangContext, defaultLang, translate, type Key, type Vars } from './i18n.ts';
 import { nativeStrings } from './strings.ts';
 import { handleBack } from './ui/back.ts';
 import { DownloadSheet } from './ui/DownloadSheet.tsx';
 import { Downloads } from './ui/Downloads.tsx';
+import { DuplicateSheet, type DuplicateAnswer } from './ui/DuplicateSheet.tsx';
 import { Home } from './ui/Home.tsx';
 import { Icon, type IconName } from './ui/Icon.tsx';
 import { JobMenu } from './ui/JobMenu.tsx';
@@ -88,6 +90,10 @@ export default function App() {
   tabRef.current = tab;
   const [page, setPage] = useState<Page>();
   const [sheetInput, setSheetInput] = useState<string>();
+  const sheetRef = useRef(sheetInput);
+  sheetRef.current = sheetInput;
+  /** Links asked for again: the sheet that warns, and where its answer goes. */
+  const [dup, setDup] = useState<{ dups: Duplicate[]; fresh: number; answer: (a: DuplicateAnswer) => void }>();
   const [menuJob, setMenuJob] = useState<Job>();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [status, setStatus] = useState<EngineStatus>();
@@ -100,6 +106,9 @@ export default function App() {
   const [sessions, setSessions] = useState<string[]>([]);
   const [battery, setBattery] = useState<boolean>();
   const [notif, setNotif] = useState<boolean>();
+  const [floating, setFloating] = useState<FloatingState>();
+  /** The share that opened the app (if any) has arrived. */
+  const [booted, setBooted] = useState(false);
   const [dismissedAnn, setDismissedAnn] = useState(readLocal('op.ann'));
   // Built-in player and viewers.
   const [viewer, setViewer] = useState<{ kind: 'image' | 'video'; items: MediaItem[]; index: number; resume?: boolean }>();
@@ -186,6 +195,7 @@ export default function App() {
   const refreshPhone = useCallback(() => {
     engine.batteryOptimized().then(setBattery).catch(() => {});
     engine.notificationsAllowed().then(setNotif).catch(() => {});
+    engine.floating().then(setFloating).catch(() => {});
   }, []);
 
   // Engine start, job list, shares, and native events.
@@ -202,6 +212,7 @@ export default function App() {
       setJobs(await engine.jobs().catch(() => []));
       const pending = await engine.pendingShare().catch(() => undefined);
       if (pending) openLink(pending);
+      setBooted(true);
       const open = await engine.pendingOpen().catch(() => undefined);
       if (open) setOpenId(open);
       setSessions(await engine.sessions().catch(() => []));
@@ -252,16 +263,56 @@ export default function App() {
   settingsRef.current = settings;
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
+  const rememberClip = (url: string) => {
+    lastClip.current = url;
+    writeLocal('op.clip', url);
+  };
+
+  /**
+   * Every download asked for in the app comes through here: links that are on the phone or downloading
+   * already are shown with their date first. Resolves to the ones to download.
+   */
+  const confirmNew = useCallback(async (reqs: JobRequest[]): Promise<JobRequest[]> => {
+    let r = splitDuplicates(reqs, await engine.jobs().catch(() => []));
+    // Its file may have been deleted in Gallery since: then it is no duplicate.
+    if (r.dups.some((d) => !d.active) && (await engine.checkFiles().catch(() => 0))) {
+      const list = await engine.jobs().catch(() => []);
+      setJobs(list);
+      r = splitDuplicates(reqs, list);
+    }
+    const { fresh, dups } = r;
+    if (!dups.length) return fresh;
+    const a = await new Promise<DuplicateAnswer>((answer) =>
+      setDup((open) => {
+        open?.answer('none');
+        return { dups, fresh: fresh.length, answer };
+      }),
+    );
+    setDup((open) => (open?.dups === dups ? undefined : open));
+    return a === 'all' ? [...fresh, ...dups.map((d) => d.req)] : a === 'new' ? fresh : [];
+  }, []);
+
+  const checking = useRef(false);
   const checkClipboard = useCallback(async () => {
-    if (!native || (!settings.clipboardChip && !settings.autoCopied)) return;
+    if (!native || checking.current || (!settings.clipboardChip && !settings.autoCopied)) return;
+    checking.current = true;
     try {
       const { text, at } = await engine.clip();
       const url = findUrls(text ?? '')[0];
       if (!url || url === lastClip.current) return;
-      if (settings.autoCopied && at > 0 && Date.now() - at < FRESH_CLIP_MS && (await startCopied(url))) return;
+      // Already open in the sheet, or downloaded since it was copied (tile, floating button, share): done with.
+      const sheet = sheetRef.current;
+      if ((sheet !== undefined && findUrls(sheet).some((u) => linkKey(u) === linkKey(url))) || handledSinceCopied(url, at, await engine.jobs())) {
+        rememberClip(url);
+        return;
+      }
+      // With another link's sheet open, that one is what the user wants now.
+      if (settings.autoCopied && sheet === undefined && at > 0 && Date.now() - at < FRESH_CLIP_MS && (await startCopied(url))) return;
       if (settings.clipboardChip) setClip(url);
     } catch {
       // clipboard not readable right now
+    } finally {
+      checking.current = false;
     }
   }, [settings.clipboardChip, settings.autoCopied]);
 
@@ -269,11 +320,12 @@ export default function App() {
   const startCopied = async (url: string): Promise<boolean> => {
     const link = detect(url);
     if (!canAutoStart(link, sessionsRef.current.includes(link.site))) return false;
-    lastClip.current = url;
-    writeLocal('op.clip', url);
+    rememberClip(url);
     const tr = (key: Key) => translate(settingsRef.current.lang, key);
     try {
-      const job = await engine.enqueue(quickRequest(link, settingsRef.current));
+      const [req] = await confirmNew([quickRequest(link, settingsRef.current)]);
+      if (!req) return true;
+      const job = await engine.enqueue(req);
       setJobs((list) => upsert(list, job));
       say(tr('auto.started'), { label: tr('tab.downloads'), run: () => setTab('downloads') });
       return true;
@@ -283,7 +335,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!settings.onboarded) return;
+    if (!settings.onboarded || !booted) return;
     void checkClipboard();
     if (!native) return;
     const h = CapApp.addListener('appStateChange', ({ isActive }) => {
@@ -292,7 +344,7 @@ export default function App() {
       refreshPhone();
     });
     return () => void h.then((x) => x.remove());
-  }, [checkClipboard, refreshPhone, settings.onboarded]);
+  }, [checkClipboard, refreshPhone, settings.onboarded, booted]);
 
   // Android back: close the top layer, then go Home, then leave the app running in the background.
   useEffect(() => {
@@ -306,10 +358,7 @@ export default function App() {
   }, []);
 
   const forgetClip = () => {
-    if (clip) {
-      lastClip.current = clip;
-      writeLocal('op.clip', clip);
-    }
+    if (clip) rememberClip(clip);
     setClip(undefined);
   };
 
@@ -743,6 +792,8 @@ export default function App() {
         }}
         onBattery={() => void engine.openBatterySettings()}
         onNotifications={() => void engine.requestNotifications().then(setNotif)}
+        floating={floating}
+        onFloating={(on) => void engine.setFloating(on).then(setFloating).catch(() => {})}
         onAddTile={() => engine.addTile().catch(() => false)}
         pipOk={pipOk}
         onKaraokeStatus={karaokeStatusOf}
@@ -773,7 +824,7 @@ export default function App() {
       {settings.onboarded ? (
         <Browse
           shown={browseShown}
-          covered={sheetInput !== undefined || !!menuJob || (showUpdate && !!appUpdate) || !!itemMenu || !!info || !!karaoke}
+          covered={sheetInput !== undefined || !!menuJob || (showUpdate && !!appUpdate) || !!itemMenu || !!info || !!karaoke || !!dup}
           hidden={fullLayer}
           settings={settings}
           jobs={jobs}
@@ -789,7 +840,9 @@ export default function App() {
           onPageMode={setBrowsePage}
           onLink={openLink}
           onAdd={(reqs) => {
-            void Promise.all(reqs.map((r) => engine.enqueue(r).catch(() => undefined))).then((list) => {
+            void confirmNew(reqs).then(async (go) => {
+              if (!go.length) return;
+              const list = await Promise.all(go.map((r) => engine.enqueue(r).catch(() => undefined)));
               const ok = list.filter((j): j is Job => !!j);
               ok.forEach((j) => setJobs((l) => upsert(l, j)));
               if (ok.length) added(undefined, ok.length);
@@ -840,6 +893,7 @@ export default function App() {
           sessions={sessions}
           onClose={() => setSheetInput(undefined)}
           onAdded={added}
+          confirmNew={confirmNew}
           onLogin={login}
           onError={(text) => say(text)}
           onFindOnPage={(url) => {
@@ -849,6 +903,20 @@ export default function App() {
           onPlay={(o) => {
             setSheetInput(undefined);
             void playLink(o);
+          }}
+        />
+      ) : null}
+
+      {dup ? (
+        <DuplicateSheet
+          dups={dup.dups}
+          fresh={dup.fresh}
+          lang={settings.lang}
+          onAnswer={dup.answer}
+          onOpen={(j) => {
+            dup.answer('none');
+            setSheetInput(undefined);
+            openJob(j);
           }}
         />
       ) : null}

@@ -171,6 +171,10 @@ export interface Job {
   /** A frame from the video while it downloads (local file), for when the site gave no picture. */
   preview?: string;
   edit?: EditSpec;
+  /** Where a shared short link led (the url stays as it was shared). */
+  link?: string;
+  /** A whole playlist or channel, not one video. */
+  playlist?: boolean;
 }
 
 /** What the UI hands to the native queue. */

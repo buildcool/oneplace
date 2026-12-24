@@ -38,6 +38,11 @@ export interface KaraokeStatus {
   download: number;
 }
 
+export interface FloatingState {
+  on: boolean;
+  allowed: boolean;
+}
+
 export interface InfoResult {
   engine: EngineId;
   json: string;
@@ -119,6 +124,10 @@ export interface Engine {
   clip(): Promise<{ text?: string; at: number }>;
   /** Ask Android to add the "Download copied link" Quick Settings tile (Android 13+). False: add it by hand. */
   addTile(): Promise<boolean>;
+  /** The floating button over other apps: switched on, and allowed by Android ("Display over other apps"). */
+  floating(): Promise<FloatingState>;
+  /** Switch it on or off. The first time, this opens Android's permission page. */
+  setFloating(on: boolean): Promise<FloatingState>;
   onJob(cb: (job: Job) => void): () => void;
   onShared(cb: (text: string) => void): () => void;
   /** "Downloaded" notification tapped while the app runs: show that download. */

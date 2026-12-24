@@ -60,6 +60,10 @@ object Queue {
     @Volatile
     var listener: ((Job) -> Unit)? = null
 
+    /** The floating button follows job changes too (its progress ring). */
+    @Volatile
+    var watcher: ((Job) -> Unit)? = null
+
     val draining: Boolean get() = busy.value
 
     private val NO_VIDEO = Regex("There is no video in this post|No video could be found|No video formats found|no media found", RegexOption.IGNORE_CASE)
@@ -77,6 +81,7 @@ object Queue {
         if (!force && now - (lastEmit[job.id] ?: 0) < 400) return
         lastEmit[job.id] = now
         listener?.invoke(job)
+        watcher?.invoke(job)
     }
 
     private fun persist(job: Job) {

@@ -23,6 +23,8 @@ object Notifier {
     const val SUMMARY_ID = 1001
     private const val CH_PROGRESS = "downloads"
     private const val CH_DONE = "finished"
+    const val FLOATING_ID = 1002
+    private const val CH_FLOATING = "floating"
 
     fun createChannels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -34,6 +36,9 @@ object Notifier {
         )
         nm.createNotificationChannel(
             NotificationChannel(CH_DONE, Config.text(ctx, "channelDone", "Finished downloads"), NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CH_FLOATING, Config.text(ctx, "floatOn", "Floating button is on"), NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) },
         )
     }
 
@@ -72,6 +77,18 @@ object Notifier {
         }
         return b.build()
     }
+
+    /** Android asks for a notification while the floating button is shown; this one stays quiet at the bottom. */
+    fun floating(ctx: Context, off: PendingIntent): Notification = NotificationCompat.Builder(ctx, CH_FLOATING)
+        .setSmallIcon(R.drawable.ic_stat_download)
+        .setContentTitle(Config.text(ctx, "floatOn", "Floating button is on"))
+        .setContentText(Config.text(ctx, "floatHow", "Copy a link in any app, then tap the button"))
+        .setOngoing(true)
+        .setSilent(true)
+        .setPriority(NotificationCompat.PRIORITY_MIN)
+        .setContentIntent(openApp(ctx, 3))
+        .addAction(0, Config.text(ctx, "floatOff", "Turn off"), off)
+        .build()
 
     fun updateSummary(ctx: Context) {
         if (!canPost(ctx) || JobStore.active().isEmpty()) return

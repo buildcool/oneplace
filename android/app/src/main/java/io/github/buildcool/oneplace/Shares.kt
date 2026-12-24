@@ -13,6 +13,13 @@ object Shares {
     @Volatile
     var pendingOpen: String? = null
 
+    /**
+     * Android starts a re-created activity (reopened from Recents, or after the phone freed its memory) with the
+     * intent that first opened it: often a link shared long ago. Only a real start counts, or that old link
+     * comes back each time the app is opened.
+     */
+    fun isReplay(restored: Boolean, flags: Int): Boolean = restored || flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
     fun textFrom(intent: Intent?): String? {
         intent ?: return null
         return when (intent.action) {
@@ -34,6 +41,15 @@ object Shares {
     private val URL = Regex("""https?://[A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]+""")
 
     fun firstUrl(text: String): String? = URL.find(text)?.value?.trimEnd('.', ',', ';', ':', '!', '?', '\'', '"', ')', ']')
+
+    private val SHORT = Regex(
+        """^https?://(?:(?:www\.|m\.)?(?:fb\.watch|pin\.it|t\.co|redd\.it|lnkd\.in|t\.snapchat\.com|on\.soundcloud\.com|(?:vm|vt)\.tiktok\.com)/|""" +
+            """(?:www\.|m\.)?(?:facebook|instagram)\.com/share/|(?:www\.|m\.)?tiktok\.com/t/|(?:www\.|m\.)?reddit\.com/r/[^/]+/s/)""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** A redirect link: the video's real address is behind it. */
+    fun isShort(url: String): Boolean = SHORT.containsMatchIn(url)
 
     /** Same ids as src/core/sites.ts, for picking a login's cookies and per-site options. */
     fun siteOf(url: String): String {

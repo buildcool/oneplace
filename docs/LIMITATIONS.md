@@ -49,7 +49,12 @@ From the plan (docs/PLAN.md §9), kept up to date as we learn.
 **Learned while building (2026-10-23):**
 - **Instagram without login:** only reels and video posts work (yt-dlp). Photo posts, carousels, stories and highlights need an in-app login (gallery-dl is redirected to the login page, and Instagram's public embed page no longer exposes images).
 - **Reading a link takes a few seconds** (measured 2026-10-28 in Termux on the user's phone): ~2–4 s for most sites (YouTube with yt-dlp's no-JavaScript client, Instagram, Facebook, Pinterest, SoundCloud, Dailymotion). The site's own servers (~1.5–2.5 s) are the floor; the engine is started ahead of time (saves ~0.5–1 s) and keeps connections open (requests). Downloads that come in pieces fetch 4 at a time except on YouTube (Dailymotion 82 s → 14 s, SoundCloud 24 s → 10 s). Reddit now needs a login and Vimeo blocks non-browser connections in yt-dlp.
-- **Downloading the moment you copy a link** is not possible: since Android 10 no app can read the clipboard in the background (only the keyboard and the app in front can). The known workaround (Tasker/Join) needs a PC and ADB. OnePlace starts a freshly copied link as soon as it is opened, from the "Download copied link" Quick Settings tile, or from the 1-tap share targets.
+- **Downloading the moment you copy a link** is not possible: since Android 10 no app can read the clipboard in the background (only the keyboard and the app in front can). The known workaround (Tasker/Join) needs a PC and ADB. OnePlace starts a freshly copied link as soon as it is opened, from the "Download copied link" Quick Settings tile, from the floating button, or from the 1-tap share targets.
+- **Floating button:**
+  - It needs one tap after "Copy link": its panel must have the focus before Android lets it read the clipboard. It does not see what is on the screen of the other app.
+  - It needs "Display over other apps". On newer Android versions this can be greyed out for apps installed from an APK until the user allows restricted settings (Settings → Apps → OnePlace → ⋮).
+  - Some apps (banking, some payment screens) hide all floating windows. Some phones stop background apps; the button comes back when OnePlace is opened.
+- **"Already downloaded"** is known from the downloads list. A download removed from the list (its file kept) is not recognised.
 - **Reddit** sometimes blocks anonymous requests from mobile networks; logging in helps.
 - **Wi-Fi-only on Android 13 and older:** queued downloads wait until OnePlace is opened again on Wi-Fi (Android 14+ resumes them by itself).
 

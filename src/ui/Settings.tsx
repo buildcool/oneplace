@@ -6,7 +6,7 @@ import { SITES } from '../core/sites.ts';
 import type { SiteId } from '../core/types.ts';
 import { RELEASES_PAGE } from '../core/update.ts';
 import type { EngineStatus } from '../engine/index.ts';
-import type { KaraokeStatus } from '../engine/types.ts';
+import type { FloatingState, KaraokeStatus } from '../engine/types.ts';
 import { LANGS, useT } from '../i18n.ts';
 import { Icon } from './Icon.tsx';
 import { Row, SectionTitle, Seg, Sheet, SiteAvatar, SwitchRow } from './common.tsx';
@@ -31,6 +31,9 @@ interface Props {
   onCheckApp: () => Promise<string>;
   onBattery: () => void;
   onNotifications: () => void;
+  /** The floating button over other apps. */
+  floating?: FloatingState;
+  onFloating: (on: boolean) => void;
   onAddTile: () => Promise<boolean>;
   /** Small floating video window possible (Android 8+). */
   pipOk: boolean;
@@ -135,6 +138,13 @@ export function Settings(p: Props) {
 
         <SectionTitle>{t('set.share')}</SectionTitle>
         <div className="card group">
+          <SwitchRow
+            icon="download"
+            title={t('set.floating')}
+            sub={t(!p.floating?.on ? 'set.floatingSub' : p.floating.allowed ? 'set.floatingOn' : 'set.floatingAllow')}
+            on={!!p.floating?.on && p.floating.allowed}
+            onChange={p.onFloating}
+          />
           <SwitchRow icon="bolt" title={t('set.quick')} sub={t('set.quickSub')} on={s.quickTargets} onChange={(quickTargets) => p.update({ quickTargets })} />
           <Row
             icon="grid"

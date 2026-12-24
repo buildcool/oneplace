@@ -12,6 +12,11 @@ export function bytes(n?: number): string {
   return `${v >= 10 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
 }
 
+/** "24 Dec 2026, 5:30 pm" on the phone's clock. */
+export function dateTime(ms: number, lang?: string): string {
+  return new Date(ms).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
 /** 225 → "3:45", 3723 → "1:02:03". */
 export function duration(sec?: number): string {
   if (sec === undefined || !isFinite(sec) || sec < 0) return '';

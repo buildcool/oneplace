@@ -2,31 +2,26 @@ package io.github.buildcool.oneplace.share
 
 import android.Manifest
 import android.content.ClipboardManager
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
+import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
 import io.github.buildcool.oneplace.Config
 import io.github.buildcool.oneplace.Shares
 import io.github.buildcool.oneplace.engine.Runner
-import io.github.buildcool.oneplace.queue.Queue
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.launch
 
 /**
  * "OnePlace · Video / · MP3 / · Thumbnail" in the share menu, and the "Download copied link" tile:
- * queue the link with the saved defaults and show a toast, without opening the app.
+ * queue the link with the saved defaults and show a toast, without opening the app. Only a link that was
+ * downloaded before asks first.
  */
 class QuickActivity : ComponentActivity() {
     companion object {
         /** From the Quick Settings tile: download the copied link. */
         const val ACTION_COPIED = "io.github.buildcool.oneplace.COPIED"
-
-        /** Like isMusic() in src/core/settings.ts: these copied links download as audio. */
-        private val MUSIC_SITES = setOf("ytmusic", "soundcloud", "jiosaavn", "bandcamp", "mixcloud", "audiomack")
     }
 
     private var pending: Pair<String, String>? = null
@@ -40,9 +35,9 @@ class QuickActivity : ComponentActivity() {
     /** Which share entry was picked. */
     private val shareAction: String
         get() = when (intent.component?.className?.substringAfterLast('.')) {
-            "QuickAudio" -> "audio"
-            "QuickThumb" -> "thumbnail"
-            else -> "video"
+            "QuickAudio" -> QuickDownload.AUDIO
+            "QuickThumb" -> QuickDownload.THUMBNAIL
+            else -> QuickDownload.VIDEO
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,13 +70,11 @@ class QuickActivity : ComponentActivity() {
             finish()
             return
         }
-        start(url, if (Shares.siteOf(url) in MUSIC_SITES) "audio" else "video")
+        start(url, QuickDownload.usualAction(url))
     }
 
     private fun start(url: String, action: String) {
-        if (Build.VERSION.SDK_INT < 29 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!QuickDownload.canSave(this)) {
             pending = url to action
             storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             return
@@ -90,24 +83,26 @@ class QuickActivity : ComponentActivity() {
     }
 
     private fun go(url: String, action: String) {
-        val q = Config.quick(this, action)
-        if (q == null) {
-            finish()
-            return
+        lifecycleScope.launch {
+            val item = QuickDownload.prepare(url, action)
+            val earlier = QuickDownload.earlier(applicationContext, item)
+            if (earlier == null) add(item) else ask(item, earlier)
         }
-        val request = JSONObject()
-            .put("url", url)
-            .put("site", Shares.siteOf(url))
-            .put("title", url)
-            .put("titleFromFile", true)
-            .put("mode", q.mode)
-            .put("engine", q.main.engine)
-            .put("args", JSONArray(q.main.args))
-            .put("dest", q.main.dest)
-        q.fallback?.let { request.put("fallback", it.toJson()) }
+    }
+
+    private fun ask(item: QuickDownload.Item, earlier: QuickDownload.Earlier) {
+        AlertDialog.Builder(this)
+            .setTitle(QuickDownload.title(this, earlier))
+            .setMessage(QuickDownload.question(this, earlier))
+            .setPositiveButton(Config.text(this, "dupYes", "Download again")) { _, _ -> add(item) }
+            .setNegativeButton(Config.text(this, "dupNo", "Don't download"), null)
+            .setOnDismissListener { finish() }
+            .show()
+    }
+
+    private fun add(item: QuickDownload.Item) {
         // Queue while this (invisible) activity is in front: Android only lets visible apps start user-initiated jobs.
-        Queue.enqueue(applicationContext, request)
-        toast(Config.text(this, "added", "Added to OnePlace"))
+        if (QuickDownload.enqueue(applicationContext, item) != null) toast(Config.text(this, "added", "Added to OnePlace"))
         finish()
     }
 

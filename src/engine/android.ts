@@ -1,6 +1,6 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { Job, JobRequest } from '../core/types.ts';
-import type { Engine, EngineStatus, FileRef, InfoResult, KaraokeStatus, NativeConfig, UpdateProgress } from './types.ts';
+import type { Engine, EngineStatus, FileRef, FloatingState, InfoResult, KaraokeStatus, NativeConfig, UpdateProgress } from './types.ts';
 
 /**
  * Native side: android/app/src/main/java/io/github/buildcool/oneplace/EnginePlugin.kt.
@@ -42,6 +42,8 @@ interface EnginePlugin {
   pendingShare(): Promise<{ text?: string }>;
   clip(): Promise<{ text?: string; at: number }>;
   addTile(): Promise<{ value: boolean }>;
+  floating(): Promise<FloatingState>;
+  setFloating(o: { on: boolean }): Promise<FloatingState>;
   debug(): Promise<Record<string, unknown>>;
   addListener(event: 'job', cb: (d: { json: string }) => void): Promise<PluginListenerHandle>;
   addListener(event: 'shared', cb: (d: { text: string }) => void): Promise<PluginListenerHandle>;
@@ -100,6 +102,8 @@ export const androidEngine: Engine = {
   pendingShare: async () => (await P.pendingShare()).text || undefined,
   clip: () => P.clip(),
   addTile: async () => (await P.addTile()).value,
+  floating: () => P.floating(),
+  setFloating: (on) => P.setFloating({ on }),
   debug: () => P.debug(),
   onJob: (cb) => listen(() => P.addListener('job', (d) => cb(JSON.parse(d.json) as Job))),
   onShared: (cb) => listen(() => P.addListener('shared', (d) => cb(d.text))),

@@ -135,6 +135,8 @@ describe('app shell renders', () => {
       onCheckApp: async () => '',
       onBattery: noop,
       onNotifications: noop,
+      floating: { on: true, allowed: false },
+      onFloating: noop,
       onAddTile: async () => false,
       pipOk: true,
       onKaraokeStatus: async () => ({ installed: true, bytes: 70_000_000, download: 52_000_000 }),
@@ -144,6 +146,8 @@ describe('app shell renders', () => {
     });
     expect(html).toContain('When you leave a video');
     expect(html).toContain('Vocal remover');
+    expect(html).toContain('Floating download button');
+    expect(html).toContain('Display over other apps');
     expect(html).toContain('Search engine');
     expect(html).toContain('Block ads and trackers');
     expect(html).toContain('Play in OnePlace (no ads)');
@@ -177,6 +181,25 @@ describe('app shell renders', () => {
     expect(menu).toContain('Open the page');
     expect(menu).toContain('Share link');
     expect(menu).not.toContain('Delete');
+  });
+
+  it('warns about a link downloaded before', async () => {
+    const { DuplicateSheet } = await import('../src/ui/DuplicateSheet.tsx');
+    const { splitDuplicates } = await import('../src/core/duplicates.ts');
+    const { quickRequest } = await import('../src/core/settings.ts');
+    const { detect } = await import('../src/core/links.ts');
+    const req = (v: string) => quickRequest(detect(`https://youtu.be/${v}`), DEFAULTS, 'video');
+    const at = new Date(2026, 11, 24, 17, 30).getTime();
+    const list = [job('wideVideo01', [file('w.mp4', 'video/mp4')], { finishedAt: at })];
+    const one = splitDuplicates([req('wideVideo01')], list);
+    const html = render(DuplicateSheet, { dups: one.dups, fresh: 0, lang: 'en' as const, onAnswer: noop, onOpen: noop });
+    expect(html).toContain('You already downloaded this');
+    expect(html).toMatch(/Downloaded on 24 Dec 2026,? 5:30/);
+    expect(html).toContain('Download again');
+    const two = splitDuplicates([req('wideVideo01'), req('newVideo001')], list);
+    const many = render(DuplicateSheet, { dups: two.dups, fresh: two.fresh.length, lang: 'en' as const, onAnswer: noop, onOpen: noop });
+    expect(many).toContain('You already have 1 of these 2');
+    expect(many).toContain('Only new (1)');
   });
 
   it('App', async () => {
