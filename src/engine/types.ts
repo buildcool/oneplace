@@ -107,7 +107,7 @@ export interface Engine {
   /** A login made in the browser is kept for downloads (and forgotten once it ends). True: logged in. */
   checkLogin(o: { site: string; cookieUrls: string[] }): Promise<boolean>;
   sessions(): Promise<string[]>;
-  downloadUpdate(o: { url: string; fileName: string }): Promise<void>;
+  downloadUpdate(o: { url: string; fileName: string; size: number }): Promise<void>;
   canInstall(): Promise<boolean>;
   openInstallSettings(): Promise<void>;
   batteryOptimized(): Promise<boolean>;

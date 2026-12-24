@@ -11,15 +11,31 @@ import io.github.buildcool.oneplace.EnginePlugin
 import io.github.buildcool.oneplace.engine.Net
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /** Downloads the new APK from GitHub Releases and hands it to Android's package installer. */
 object AppUpdater {
-    suspend fun downloadAndInstall(ctx: Context, url: String, progress: (Double) -> Unit) = withContext(Dispatchers.IO) {
-        val file = File(ctx.cacheDir, "update.apk")
-        file.delete()
-        Net.download(url, file, progress = progress)
-        install(ctx, file)
+    private val running = Mutex()
+
+    /** What was downloaded stays when the connection drops, so the next try goes on from there. */
+    suspend fun downloadAndInstall(ctx: Context, url: String, size: Long, progress: (Double) -> Unit) = withContext(Dispatchers.IO) {
+        // Tapped again in a reopened sheet: the download already running reports its progress there.
+        if (!running.tryLock()) return@withContext
+        try {
+            val name = "update-${Integer.toHexString(url.hashCode())}.apk"
+            ctx.cacheDir.listFiles { f -> f.name.startsWith("update") && f.name.endsWith(".apk") && f.name != name }?.forEach { it.delete() }
+            val file = File(ctx.cacheDir, name)
+            Net.downloadResuming(url, file, size, progress = progress)
+            // The installer has its own copy; a file it can't use must not be used again either.
+            try {
+                install(ctx, file)
+            } finally {
+                file.delete()
+            }
+        } finally {
+            running.unlock()
+        }
     }
 
     private fun install(ctx: Context, apk: File) {

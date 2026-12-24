@@ -31,7 +31,7 @@ interface EnginePlugin {
   logout(o: { site: string; cookieUrls: string[] }): Promise<void>;
   checkLogin(o: { site: string; cookieUrls: string[] }): Promise<{ saved: boolean }>;
   sessions(): Promise<{ sites: string[] }>;
-  downloadUpdate(o: { url: string; fileName: string }): Promise<void>;
+  downloadUpdate(o: { url: string; fileName: string; size: number }): Promise<void>;
   canInstall(): Promise<{ value: boolean }>;
   openInstallSettings(): Promise<void>;
   batteryOptimized(): Promise<{ value: boolean }>;

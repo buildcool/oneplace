@@ -3,6 +3,7 @@
 - **Fixed: an old video coming back.** Opening OnePlace again could show (and download) a link you had shared earlier instead of the new one. A shared link is now used once. A copied link you already downloaded from the tile or a share is not started a second time either.
 - **"You already downloaded this":** before downloading the same video again, OnePlace shows the date and time you downloaded it and asks first. It recognises the same video under a different link, and also asks in 1-tap shares, the tile and the browser. The video and its MP3 count as different downloads, and a file you deleted can be downloaded again without a question.
 - **Floating download button** (More → Share menu): a small button over other apps. In Instagram, tap Share → Copy link, tap the button and choose Video, MP3 or Thumbnail. You never leave Instagram, so its app lock does not ask again. A ring shows the progress. Drag the button to ✕ to turn it off.
+- **App updates survive a bad connection:** the download tries again by itself and goes on from where it stopped. If it still fails, "Download in browser" gets the same file.
 - **Share OnePlace:** tap the share icon on Home (or More → Share OnePlace) and let a friend scan the QR code, or send the link in any chat app.
 
 ### From v1.0.18

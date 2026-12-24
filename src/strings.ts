@@ -566,6 +566,12 @@ const S = {
     'OnePlace को अपडेट इंस्टॉल करने दें, फिर अपडेट दबाएँ।',
   ],
   'up.failed': ['Update failed: {error}', 'Update fail: {error}', 'अपडेट विफल: {error}'],
+  'up.failedHint': [
+    'Tap Update now to try again, or download it in your browser and open the file.',
+    'Phir se Abhi update dabao, ya browser mein download karke file kholo.',
+    'फिर से अभी अपडेट दबाएँ, या ब्राउज़र में डाउनलोड करके फ़ाइल खोलें।',
+  ],
+  'up.browser': ['Download in browser', 'Browser mein download', 'ब्राउज़र में डाउनलोड'],
 
   'test.body': [
     'Reads a link with each engine and shows how long it takes. Use it to check sites after an update.',

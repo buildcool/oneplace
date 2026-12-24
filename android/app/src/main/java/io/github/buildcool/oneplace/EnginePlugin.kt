@@ -340,7 +340,7 @@ class EnginePlugin : Plugin() {
         val url = call.getString("url") ?: return call.reject("url missing")
         scope.launch {
             try {
-                AppUpdater.downloadAndInstall(app, url) { p -> updateProgress(p) }
+                AppUpdater.downloadAndInstall(app, url, call.data.optLong("size")) { p -> updateProgress(p) }
                 call.resolve()
             } catch (e: Throwable) {
                 updateProgress(0.0, error = e.message ?: e.toString())

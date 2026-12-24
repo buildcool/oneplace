@@ -5,6 +5,7 @@ import { engine } from '../engine/index.ts';
 import { useT } from '../i18n.ts';
 import { Icon } from './Icon.tsx';
 import { Progress, Sheet } from './common.tsx';
+import { openExternal } from './report.ts';
 
 /** "What's new" with one-tap install (downloads the APK made for this phone). */
 export function UpdateSheet({ update, onClose, onSkip }: { update: Update; onClose: () => void; onSkip: () => void }) {
@@ -34,7 +35,7 @@ export function UpdateSheet({ update, onClose, onSkip }: { update: Update; onClo
     setNeedPermission(false);
     setProgress(0);
     try {
-      await engine.downloadUpdate({ url: update.url, fileName: update.fileName });
+      await engine.downloadUpdate({ url: update.url, fileName: update.fileName, size: update.size });
     } catch (e) {
       setError(String((e as Error)?.message ?? e));
       setProgress(undefined);
@@ -52,6 +53,11 @@ export function UpdateSheet({ update, onClose, onSkip }: { update: Update; onClo
             {busy ? <span className="spinner" /> : <Icon name="download" />}
             {busy ? t('up.downloading', { p: Math.round(progress ?? 0) }) : `${t('up.install')} · ${bytes(update.size)}`}
           </button>
+          {busy || error ? (
+            <button type="button" className="btn block tonal" onClick={() => openExternal(update.url)}>
+              <Icon name="globe" /> {t('up.browser')}
+            </button>
+          ) : null}
           {!busy ? (
             <button type="button" className="btn block ghost" onClick={onSkip}>
               {t('up.skip')}
@@ -77,7 +83,10 @@ export function UpdateSheet({ update, onClose, onSkip }: { update: Update; onClo
       {error ? (
         <div className="banner bad">
           <Icon name="alert" />
-          <div className="grow small">{t('up.failed', { error })}</div>
+          <div className="grow small">
+            {t('up.failed', { error })}
+            <div style={{ marginTop: 4 }}>{t('up.failedHint')}</div>
+          </div>
         </div>
       ) : null}
       <Notes text={update.notes} />
