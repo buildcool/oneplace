@@ -40,6 +40,8 @@ interface Props {
   onKaraokeStatus: () => Promise<KaraokeStatus>;
   onKaraokeDelete: () => Promise<void>;
   onClearBrowsing: (o: { history: boolean; cookies: boolean; cache: boolean }) => Promise<void>;
+  /** Give OnePlace to a friend (QR code or link). */
+  onShareApp: () => void;
   onPage: (p: Page) => void;
 }
 
@@ -360,6 +362,7 @@ export function Settings(p: Props) {
 
         <SectionTitle>OnePlace</SectionTitle>
         <div className="card group" style={{ marginBottom: 12 }}>
+          <Row icon="share" title={t('app.share')} sub={t('app.shareSub')} onClick={p.onShareApp} />
           <Row icon="globe" title={t('set.sites')} onClick={() => p.onPage('sites')} />
           <Row icon="shield" title={t('set.about')} onClick={() => p.onPage('about')} />
           <Row icon="flask" title={t('set.test')} onClick={() => p.onPage('test')} />

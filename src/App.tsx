@@ -10,6 +10,7 @@ import { loadPositions, mediaItems, resumeAt, savePosition, type MediaItem, type
 import { entriesToItems, queueUrl, skipLabel, streamItem, ytId } from './core/stream.ts';
 import { EMPTY_CONFIG, loadRemoteConfig, type RemoteConfig } from './core/remoteConfig.ts';
 import { buildRequest, canAutoStart, editRequest, loadSettings, quickRequest, quickTemplates, saveSettings, videoSpec, type Settings } from './core/settings.ts';
+import { APP_LINK } from './core/shareApp.ts';
 import { SITES } from './core/sites.ts';
 import type { EditSpec, Job, JobRequest, SiteId } from './core/types.ts';
 import { checkForUpdate, type Update } from './core/update.ts';
@@ -32,6 +33,7 @@ import { Browse, type BrowseRequest } from './ui/browser/Browse.tsx';
 import { historyBus } from './core/browser.ts';
 import { browser } from './engine/browser.ts';
 import { Settings as SettingsScreen, type Page } from './ui/Settings.tsx';
+import { ShareAppSheet } from './ui/ShareApp.tsx';
 import { UpdateSheet } from './ui/UpdateSheet.tsx';
 import { ImageViewer } from './ui/viewer/ImageViewer.tsx';
 import { InfoSheet, ItemMenu, KaraokeSheet } from './ui/viewer/ItemSheets.tsx';
@@ -100,6 +102,7 @@ export default function App() {
   const [remote, setRemote] = useState<RemoteConfig>(EMPTY_CONFIG);
   const [appUpdate, setAppUpdate] = useState<Update>();
   const [showUpdate, setShowUpdate] = useState(false);
+  const [sharingApp, setSharingApp] = useState(false);
   const [clip, setClip] = useState<string>();
   const lastClip = useRef(readLocal('op.clip'));
   const [toast, setToast] = useState<{ text: string; action?: { label: string; run: () => void } }>();
@@ -720,6 +723,7 @@ export default function App() {
         }}
         onOpenSite={(url) => openInBrowser(url)}
         onOpenJob={openJob}
+        onShareApp={() => setSharingApp(true)}
         onRetryEngine={() =>
           engine
             .prepare()
@@ -807,6 +811,7 @@ export default function App() {
           if (o.cookies) setSessions(await engine.sessions().catch(() => []));
           say(t('cd.done'));
         }}
+        onShareApp={() => setSharingApp(true)}
         onPage={setPage}
       />
     );
@@ -935,6 +940,19 @@ export default function App() {
           onRetry={(j) => void engine.retry(j.id)}
           onRemove={(j, deleteFiles) => void removeJobs([j.id], deleteFiles)}
           onToast={say}
+        />
+      ) : null}
+
+      {sharingApp ? (
+        <ShareAppSheet
+          onClose={() => setSharingApp(false)}
+          onCopy={() => {
+            setSharingApp(false);
+            // Our own link: not one to offer for download the next time OnePlace opens.
+            rememberClip(APP_LINK);
+            void copyLink(APP_LINK);
+          }}
+          onShare={() => void browser.shareText(t('app.shareText', { url: APP_LINK })).catch(() => copyLink(APP_LINK))}
         />
       ) : null}
 

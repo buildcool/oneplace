@@ -61,6 +61,7 @@ const LICENCES = [
   ['gallery-dl', 'GPL-2.0'],
   ['FFmpeg', 'LGPL / GPL'],
   ['Python', 'PSF'],
+  ['qrcode-generator', 'MIT'],
   ['QuickJS', 'MIT'],
   ['aria2', 'GPL-2.0'],
   ['requests, urllib3, certifi', 'Apache-2.0 / MIT / MPL-2.0'],

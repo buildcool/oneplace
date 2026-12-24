@@ -498,6 +498,18 @@ const S = {
     'Sirf wahi download karo jiska aapko haq hai. Creators aur site ke rules ka respect karo. OnePlace DRM content support nahi karta.',
     'सिर्फ़ वही डाउनलोड करें जिसका आपको अधिकार है। क्रिएटर्स और साइट की शर्तों का सम्मान करें। OnePlace DRM कंटेंट सपोर्ट नहीं करता।',
   ],
+  'app.share': ['Share OnePlace', 'OnePlace share karo', 'OnePlace शेयर करें'],
+  'app.shareSub': ['With a QR code or a link', 'QR code ya link se', 'QR कोड या लिंक से'],
+  'app.scan': [
+    'Your friend scans this with the phone camera and downloads the app. Most phones need the file OnePlace-arm64-v8a.apk.',
+    'Dost apne phone ke camera se scan kare aur app download kare. Zyadatar phones ke liye file: OnePlace-arm64-v8a.apk.',
+    'दोस्त अपने फ़ोन के कैमरे से स्कैन करे और ऐप डाउनलोड करे। ज़्यादातर फ़ोन के लिए फ़ाइल: OnePlace-arm64-v8a.apk.',
+  ],
+  'app.shareText': [
+    'OnePlace: download videos, music and photos from Instagram, YouTube and 1,000+ sites. Free, no ads. Android app (most phones: OnePlace-arm64-v8a.apk): {url}',
+    'OnePlace: Instagram, YouTube aur 1,000+ sites se video, gaane aur photos download karo. Free, bina ads. Android app (zyadatar phones: OnePlace-arm64-v8a.apk): {url}',
+    'OnePlace: Instagram, YouTube और 1,000+ साइट्स से वीडियो, गाने और फ़ोटो डाउनलोड करें। मुफ़्त, बिना विज्ञापन। Android ऐप (ज़्यादातर फ़ोन: OnePlace-arm64-v8a.apk): {url}',
+  ],
   'about.madeBy': ['Made by buildcool', 'buildcool ne banaya', 'buildcool ने बनाया'],
   'about.maker': ['buildcool on GitHub', 'GitHub par buildcool', 'GitHub पर buildcool'],
   'about.official': ['Official build', 'Official build', 'आधिकारिक बिल्ड'],

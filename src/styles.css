@@ -172,6 +172,15 @@ img {
   letter-spacing: -0.03em;
 }
 
+/* Share OnePlace: the QR code card */
+.app-qr {
+  display: block;
+  width: min(100%, 300px);
+  margin: 6px auto 14px;
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+}
+
 /* The maker's tag next to the name (Home, onboarding, About) */
 .logo-by,
 .onboard-brand span {

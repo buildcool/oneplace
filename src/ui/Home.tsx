@@ -30,6 +30,8 @@ interface Props {
   onOpenSite: (url: string) => void;
   onOpenJob: (job: Job) => void;
   onRetryEngine: () => void;
+  /** Give OnePlace to a friend (QR code or link). */
+  onShareApp: () => void;
 }
 
 export function Home(p: Props) {
@@ -54,6 +56,9 @@ export function Home(p: Props) {
           <span className="logo-text">OnePlace</span>
           <span className="logo-by">by buildcool</span>
         </div>
+        <button type="button" className="iconbtn" onClick={p.onShareApp} aria-label={t('app.share')}>
+          <Icon name="share" />
+        </button>
       </header>
       <main className="page">
         <section className="hero">

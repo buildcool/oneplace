@@ -142,8 +142,10 @@ describe('app shell renders', () => {
       onKaraokeStatus: async () => ({ installed: true, bytes: 70_000_000, download: 52_000_000 }),
       onKaraokeDelete: async () => {},
       onClearBrowsing: async () => {},
+      onShareApp: noop,
       onPage: noop,
     });
+    expect(html).toContain('Share OnePlace');
     expect(html).toContain('When you leave a video');
     expect(html).toContain('Vocal remover');
     expect(html).toContain('Floating download button');
